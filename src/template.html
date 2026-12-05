@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>AEROLAB WK–01 · Virtueller Windkanal</title>
+<style>/*__FONTS__*/</style>
+<style>/*__STYLES__*/</style>
+</head>
+<body>
+<noscript><div class="noscript">AEROLAB WK–01 benötigt JavaScript für die 3D-Darstellung und die Simulation. Bitte JavaScript aktivieren und die Seite neu laden.</div></noscript>
+<div id="app" class="app" data-lang="de">
+  <header class="topbar" role="banner">
+    <div class="brand"><span class="brand__name">AEROLAB</span><span class="brand__sep">/</span><span class="brand__model">WK–01</span><span class="brand__title">Virtueller Windkanal</span></div>
+    <nav class="topbar__views" aria-label="Ansicht">
+      <span class="topbar__label" data-i18n="Ansicht">Ansicht</span>
+      <div class="seg" id="viewButtons" role="group" aria-label="Kameraansichten"></div>
+    </nav>
+    <div class="topbar__status">
+      <span class="pill" id="livePill"><i class="dot"></i><span data-i18n="Simulation läuft">Simulation läuft</span></span>
+      <span class="meta" id="envMeta">Geschlossener Kanal · 20 °C · 1013 hPa · GPU</span>
+    </div>
+    <div class="topbar__actions">
+      <button class="btn btn--primary" id="btnPause" data-i18n="Pause" aria-keyshortcuts="Space">Pause</button>
+      <button class="btn" id="btnReset" data-i18n="Reset" aria-keyshortcuts="R" title="R">Reset</button>
+      <button class="btn btn--icon" id="btnSettings" data-i18n-title="Einstellungen" aria-haspopup="dialog" title="Einstellungen">⚙</button>
+      <button class="btn btn--icon" id="btnHelp" data-i18n-title="Hilfe" aria-haspopup="dialog" title="Hilfe">?</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <section class="stage" id="stage" aria-label="3D-Bühne">
+      <canvas id="gl" class="stage__canvas"></canvas>
+      <div class="labels" id="labels" aria-hidden="true"></div>
+      <div class="hud hud--left"><span class="hud__rig" id="hudRig">Prüfstand · WT–01 / Rund</span><span class="hud__flow"><i class="arrow"></i><span data-i18n="Luftströmung">Luftströmung</span></span></div>
+      <div class="hud hud--right"><span class="hud__plane">Messeebene · M–01 / <b id="hudSpeed">22,0 m/s</b></span></div>
+      <div class="selhud" id="selHud" hidden></div>
+      <div class="legend" id="legend">
+        <div class="legend__row"><span class="legend__title" data-i18n="Druck (Cp)">Druck (Cp)</span><div class="legend__bar legend__bar--cp"></div><div class="legend__scale"><span id="cpMin">−q</span><span>0</span><span id="cpMax">+q</span></div></div>
+        <div class="legend__row"><span class="legend__title" data-i18n="Kraft 0–100 %">Kraft 0–100 %</span><div class="legend__bar legend__bar--force"></div><div class="legend__scale"><span>0</span><span>50</span><span>100 %</span></div></div>
+      </div>
+      <div class="dock" id="dock" role="toolbar" aria-label="Ebenen"></div>
+      <div class="hint" data-i18n="Ziehen dreht · Scrollen zoomt">Ziehen dreht · Scrollen zoomt</div>
+      <div class="overlay" id="loading" role="status" aria-live="polite">
+        <div class="overlay__card">
+          <div class="spinner"></div>
+          <h2 data-i18n="Aerodynamik wird initialisiert">Aerodynamik wird initialisiert</h2>
+          <p id="loadingStatus">Szene wird aufgebaut…</p>
+          <div class="progress"><div class="progress__bar" id="loadingBar"></div></div>
+        </div>
+      </div>
+      <div class="overlay overlay--error hidden" id="webglError">
+        <div class="overlay__card">
+          <h2 data-i18n="3D-Darstellung nicht verfügbar">3D-Darstellung nicht verfügbar</h2>
+          <p>WebGL konnte nicht initialisiert werden. Die Messwerte und Panels bleiben nutzbar; die 3D-Bühne benötigt einen Browser mit WebGL2 (Hardware- oder Software-Renderer).</p>
+        </div>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="workspace" id="workspace" aria-label="Workspace">
+      <header class="workspace__head">
+        <span class="workspace__id">Workspace / 01</span>
+        <span class="workspace__title" id="workspaceTitle">Windkanal</span>
+        <span class="workspace__live"><i class="dot"></i><span data-i18n="Echtzeit">Echtzeit</span></span>
+        <div class="workspace__tools">
+          <button class="btn btn--icon" id="wsSettings" title="Einstellungen">⚙</button>
+          <button class="btn btn--icon" id="wsMinimize" title="Minimieren" aria-pressed="false">▾</button>
+        </div>
+      </header>
+      <div class="workspace__body" id="workspaceBody"></div>
+    </section>
+    <div class="windows" id="windows" aria-label="Fenster"></div>
+  </main>
+
+  <footer class="statusbar" role="contentinfo">
+    <div class="statusbar__left"><span class="pill pill--sm" id="sbState"><i class="dot"></i><span data-i18n="Simulation läuft">Simulation läuft</span></span><span class="statusbar__tech">WebGL · Three.js</span></div>
+    <div class="statusbar__keys"><span><kbd>Leertaste</kbd> <span data-i18n="Pause">Pause</span></span><span><kbd>R</kbd> <span data-i18n="Reset">Reset</span></span><span><kbd>1–6</kbd> <span data-i18n="Kamera">Kamera</span></span><span><kbd>↑↓←→</kbd> <span data-i18n="Bewegen">Bewegen</span></span><span><kbd>W S A D Q E</kbd> <span data-i18n="Drehen">Drehen</span></span></div>
+    <div class="statusbar__values">
+      <div class="readout readout--big"><span class="readout__label" data-i18n="Staudruck">Staudruck</span><span class="readout__value" id="sbQ">– <small>Pa</small></span></div>
+      <div class="readout" id="sbLift"><span class="readout__label" data-i18n="Auftrieb">Auftrieb</span><span class="readout__value"><i id="liftArrowChar" class="liftarrow">↑</i> <span id="sbLiftValue">–</span> <small>N</small></span></div>
+      <div class="chips" id="sbSensors"></div>
+    </div>
+  </footer>
+</div>
+
+<dialog class="dialog" id="settingsDialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <header class="dialog__head"><h2 id="settingsTitle" data-i18n="Einstellungen">Einstellungen</h2><button class="btn btn--icon" data-close aria-label="Dialog schließen">✕</button></header>
+  <nav class="dialog__tabs" id="settingsTabs" role="tablist"></nav>
+  <div class="dialog__body" id="settingsBody"></div>
+</dialog>
+
+<dialog class="dialog dialog--help" id="helpDialog" aria-modal="true" aria-labelledby="helpTitle">
+  <header class="dialog__head"><h2 id="helpTitle" data-i18n="Hilfe">Hilfe</h2><button class="btn btn--icon" data-close aria-label="Dialog schließen">✕</button></header>
+  <div class="dialog__body help">
+    <section class="help__cards">
+      <h3 data-i18n="Erklärungskarten">Erklärungskarten</h3>
+      <div class="cards">
+        <article class="card"><h4>Windkanal</h4><p>Der Kanal führt Luft mit einstellbarer Geschwindigkeit an das Werkstück. Form (Rund, Quadrat, Sechseck) und lichte Weite bestimmen Kanalfläche, Volumenstrom und Blockage. „Freies Gelände“ entfernt Wände, Blockage-Korrektur und Wandinterferenz.</p></article>
+        <article class="card"><h4>Blockage</h4><p>Die projizierte Stirnfläche des Werkstücks teilt den Kanalquerschnitt. Der Zuschlag v_eff = v/(1−β) gleicht die Beschleunigung durch die Verengung aus; ab β &gt; 10 % wird vor hoher Wandinterferenz gewarnt, gedeckelt bei β = 45 %.</p></article>
+        <article class="card"><h4>Staudruck</h4><p>q = ½ ρ v_eff² ist der dynamische Druck der Anströmung. Er skaliert Widerstand, Auftrieb und die Druckskala der Oberflächenfärbung.</p></article>
+        <article class="card"><h4>Drucksensoren</h4><p>Sensoren messen lokal Δp = Cp·q, Cp und die lokale Geschwindigkeit aus dem berechneten Strömungsfeld. Die Werte pulsieren durch ein deterministisches Turbulenzmodell.</p></article>
+        <article class="card"><h4>Strömungsfeld</h4><p>Das Feld löst die Laplace-Gleichung für die Stromfunktion um die tatsächliche Geometrie (Undurchdringlichkeit am Körper, Wände als Stromlinien) und überlagert Rezirkulation, Impulsdefizit und instationäre Querströmung im Nachlauf.</p></article>
+        <article class="card"><h4>Rauchfahnen</h4><p>Rauch und Luftströmung nutzen dasselbe Feld. Rauch umströmt das Werkstück und mischt sich im Nachlauf durch Diffusion und Wirbelablösung turbulent durch.</p></article>
+        <article class="card"><h4>Werkstück-Editor</h4><p>Bis zu vier Bauteile (Quader, Kugel, Zylinder, Kegel, importiertes Modell) mit Größe, Lage und Drehung. „Zusammenführen“ verschmilzt sie zu Werkstück 1; „Trennen“ stellt die Einzelteile mit der zwischenzeitlich geänderten Verbundlage wieder her.</p></article>
+        <article class="card"><h4>Auftrieb / Abtrieb</h4><p>c_L = c_L,max·sin(2α) mit dem Anströmwinkel α (Drehung um die Querachse). Positiv = Auftrieb (grüner Pfeil), negativ = Abtrieb (oranger Pfeil).</p></article>
+        <article class="card"><h4>Widerstand</h4><p>F = q · Σ c_D,i·A_i über alle aktiven Körper. Beiwerte: Quader 1,05, Kugel 0,47, Zylinder 1,00, Kegel 0,50, Import 0,90.</p></article>
+        <article class="card"><h4>Bedienung</h4><p>Klick wählt Werkstück oder Sensor, Ziehen bewegt, rechte Maustaste oder beide Tasten drehen. Auf freier Fläche dreht die Maus die Kamera, Scrollen zoomt. Snap-In rastet bis 5 cm an Oberflächen ein.</p></article>
+        <article class="card"><h4>Panels &amp; Fenster</h4><p>Sieben eingebaute Panels und beliebig viele eigene Panels. Tabs lassen sich auf dem Desktop durch Ziehen aus dem Fenster abdocken; eigene Fenster, Panels und das Layout werden mit exportiert.</p></article>
+      </div>
+    </section>
+    <section class="help__formulas">
+      <h3 data-i18n="Formeln">Formeln</h3>
+      <table class="formulas"><tbody>
+        <tr><td>Luftdichte (ideales Gas)</td><td>ρ = p / (R·T), R = 287,05 J/(kg·K)</td></tr>
+        <tr><td>Sutherland-Zähigkeit</td><td>μ = μ₀·(T/T₀)<sup>3/2</sup>·(T₀+S)/(T+S), μ₀ = 1,716·10⁻⁵ Pa·s, S = 110,4 K</td></tr>
+        <tr><td>Staudruck</td><td>q = ½·ρ·v_eff²</td></tr>
+        <tr><td>Blockage</td><td>β = A_stirn / A_kanal, v_eff = v/(1−β)</td></tr>
+        <tr><td>Druckbeiwert</td><td>Cp = Δp / q = 1 − (u/v_eff)²</td></tr>
+        <tr><td>Reynolds-Zahl</td><td>Re = v_eff·L / ν, L = Hülllänge</td></tr>
+        <tr><td>Widerstand</td><td>F_D = q · Σ c_D,i·A_i</td></tr>
+        <tr><td>Auftrieb</td><td>L = q · c_L,max·sin(2α)·A</td></tr>
+      </tbody></table>
+    </section>
+    <section class="help__keys">
+      <h3 data-i18n="Tastenkürzel">Tastenkürzel</h3>
+      <ul class="keys">
+        <li><kbd>Leertaste</kbd> Pause / Fortsetzen</li>
+        <li><kbd>R</kbd> Reset aller Parameter</li>
+        <li><kbd>1</kbd>–<kbd>6</kbd> Kameraansichten</li>
+        <li><kbd>↑ ↓ ← →</kbd> Ausgewähltes Objekt bewegen (0,01 m, mit <kbd>Shift</kbd> 0,05 m)</li>
+        <li><kbd>W S A D Q E</kbd> Drehen in 5°-Schritten (<kbd>Shift</kbd> 15°)</li>
+        <li><kbd>Esc</kbd> Abwählen / Dialog schließen</li>
+      </ul>
+    </section>
+    <section class="help__model">
+      <h3 data-i18n="Modellhinweis">Modellhinweis</h3>
+      <p>Die Simulation ist ein potentialtheoretisches Näherungsmodell mit empirischen Nachlaufmodellen und Beiwerten. Es dient der Veranschaulichung und Ausbildung, nicht der zertifizierten Auslegung. Reynoldszahl- und Kompressibilitätseffekte (Mach &gt; 0,3) sowie laminar-turbulente Wandeffekte werden nicht aufgelöst.</p>
+    </section>
+  </div>
+</dialog>
+
+<input type="file" id="modelFile" accept=".stl,.obj,.ply,.amf,.wrl,.vrml,.x3d,.dae" hidden>
+<!--__APP_JS__-->
+</body>
+</html>

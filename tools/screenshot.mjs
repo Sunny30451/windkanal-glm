@@ -1,0 +1,25 @@
+// Headless-Screenshots (SwiftShader). Benötigt: PLAYWRIGHT_BROWSERS_PATH, LD_LIBRARY_PATH (siehe README).
+import { chromium } from '/workspace/deepseek-harness/default-workspace/.tools/playwright/node_modules/playwright/index.mjs';
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.stack));
+page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+await page.goto('file://' + process.cwd() + '/build/index.html');
+await page.waitForTimeout(2500);
+await page.screenshot({ path: 'preview-desktop.png' });
+await page.locator('.panel-tabs button', { hasText: 'Auswertung' }).first().click(); await page.waitForTimeout(2500);
+await page.screenshot({ path: 'preview-auswertung.png' });
+await page.evaluate(() => { const a = window.__aerolab; a.setLayer('pressure', true); a.setLayer('forces', true); a.setLayer('vorticity', true); a.setView('front'); });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: 'preview-sensors.png' });
+await page.evaluate(() => { const a = window.__aerolab; a.setLayer('pressure', false); a.setLayer('forces', false); a.setView('side'); a.state.plumes.forEach((p) => { p.mode = 'smoke'; }); a.state.parts.push({ id: 2, name: 'B2', shape: 'cylinder', active: true, dims: { l: 0.8, b: 0.4, t: 0.4 }, position: { x: 1.0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, children: null }); a.merge(); a.commit(); });
+await page.waitForTimeout(4000);
+await page.screenshot({ path: 'preview-composite.png' });
+await page.evaluate(() => { const a = window.__aerolab; a.state.channel.form = 'free'; a.commit(); a.setView('hero'); });
+await page.waitForTimeout(2500);
+await page.screenshot({ path: 'preview-freefield.png' });
+await page.setViewportSize({ width: 420, height: 860 }); await page.waitForTimeout(1500);
+await page.screenshot({ path: 'preview-mobile.png' });
+console.log(errors.join('\n') || 'no errors');
+await browser.close();
